@@ -1,0 +1,5 @@
+{
+  "name": "Aeryn Salon Stock Analyzer",
+  "description": "Real-time product stock analysis for Aeryn Salon using Google Sheets.",
+  "requestFramePermissions": []
+}
