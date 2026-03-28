@@ -442,6 +442,7 @@ export default function Dashboard() {
       {/* Product Details Modal */}
       <ProductDetailsModal 
         product={selectedProduct} 
+        sheetUrl={urlInput}
         onClose={() => setSelectedProduct(null)} 
       />
     </div>

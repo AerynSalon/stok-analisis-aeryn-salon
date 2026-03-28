@@ -1,17 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { ProductStock } from '../types';
-import { X, TrendingUp, ArrowDown, Calendar, User, Truck, Search, ShoppingCart, ExternalLink } from 'lucide-react';
+import { X, TrendingUp, ArrowDown, Calendar, User, Truck, Search, ShoppingCart, ExternalLink, Loader2 } from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { fetchShopeePrice, ShopeePriceResult } from '../services/geminiService';
+import { useTransactionLogs } from '../hooks/useTransactionLogs';
 
 interface ProductDetailsModalProps {
   product: ProductStock | null;
+  sheetUrl: string | null;
   onClose: () => void;
 }
 
-export function ProductDetailsModal({ product, onClose }: ProductDetailsModalProps) {
+export function ProductDetailsModal({ product, sheetUrl, onClose }: ProductDetailsModalProps) {
   const [priceData, setPriceData] = useState<ShopeePriceResult | null>(null);
   const [loadingPrice, setLoadingPrice] = useState(false);
+  
+  const { logs, loading: loadingLogs, error: logsError } = useTransactionLogs(
+    sheetUrl, 
+    product ? product.namaProduk : null
+  );
 
   useEffect(() => {
     setPriceData(null);
@@ -153,7 +160,7 @@ export function ProductDetailsModal({ product, onClose }: ProductDetailsModalPro
             </div>
           </div>
 
-          {/* Transaction History (Mocked/Derived from current data if available) */}
+          {/* Transaction History */}
           <div className="space-y-4">
             <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Recent Activity</h3>
             
@@ -168,31 +175,72 @@ export function ProductDetailsModal({ product, onClose }: ProductDetailsModalPro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {product.stokMasuk > 0 && (
-                    <tr className="hover:bg-muted/30">
-                      <td className="px-4 py-3">{product.tanggalUpdate || product.tanggal || 'N/A'}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-900">Stock In</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium text-green-600">+{product.stokMasuk}</td>
-                      <td className="px-4 py-3 text-muted-foreground flex items-center gap-1">
-                        <Truck className="h-3 w-3" /> {product.supplier || 'System'}
+                  {loadingLogs ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                        <div className="flex items-center justify-center">
+                          <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                          Loading transaction history...
+                        </div>
                       </td>
                     </tr>
-                  )}
-                  {product.stokKeluar > 0 && (
-                    <tr className="hover:bg-muted/30">
-                      <td className="px-4 py-3">{product.tanggalUpdate || product.tanggal || 'N/A'}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 dark:bg-orange-900/10 dark:border-orange-900">Stock Out</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium text-orange-600">-{product.stokKeluar}</td>
-                      <td className="px-4 py-3 text-muted-foreground flex items-center gap-1">
-                        <User className="h-3 w-3" /> {product.username || 'System'}
+                  ) : logsError ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-red-500">
+                        {logsError}
                       </td>
                     </tr>
-                  )}
-                  {product.stokMasuk === 0 && product.stokKeluar === 0 && (
+                  ) : logs.length > 0 ? (
+                    logs.map((log, index) => (
+                      <tr key={index} className="hover:bg-muted/30">
+                        <td className="px-4 py-3">{log.tanggal || 'N/A'}</td>
+                        <td className="px-4 py-3">
+                          {log.type === 'In' ? (
+                            <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-900">Stock In</Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 dark:bg-orange-900/10 dark:border-orange-900">Stock Out</Badge>
+                          )}
+                        </td>
+                        <td className={`px-4 py-3 text-right font-medium ${log.type === 'In' ? 'text-green-600' : 'text-orange-600'}`}>
+                          {log.type === 'In' ? '+' : '-'}{log.jumlah}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground flex items-center gap-1">
+                          {log.type === 'In' ? (
+                            <><Truck className="h-3 w-3" /> {log.supplier || log.username || 'System'}</>
+                          ) : (
+                            <><User className="h-3 w-3" /> {log.username || log.supplier || 'System'}</>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : product.stokMasuk > 0 || product.stokKeluar > 0 ? (
+                    <>
+                      {product.stokMasuk > 0 && (
+                        <tr className="hover:bg-muted/30">
+                          <td className="px-4 py-3">{product.tanggalUpdate || product.tanggal || 'N/A'}</td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-900">Stock In</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium text-green-600">+{product.stokMasuk}</td>
+                          <td className="px-4 py-3 text-muted-foreground flex items-center gap-1">
+                            <Truck className="h-3 w-3" /> {product.supplier || 'System'}
+                          </td>
+                        </tr>
+                      )}
+                      {product.stokKeluar > 0 && (
+                        <tr className="hover:bg-muted/30">
+                          <td className="px-4 py-3">{product.tanggalUpdate || product.tanggal || 'N/A'}</td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 dark:bg-orange-900/10 dark:border-orange-900">Stock Out</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium text-orange-600">-{product.stokKeluar}</td>
+                          <td className="px-4 py-3 text-muted-foreground flex items-center gap-1">
+                            <User className="h-3 w-3" /> {product.username || 'System'}
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  ) : (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
                         No recent transactions found for this product.
@@ -203,7 +251,7 @@ export function ProductDetailsModal({ product, onClose }: ProductDetailsModalPro
               </table>
             </div>
             <p className="text-xs text-muted-foreground text-center mt-2">
-              Note: Transaction history is summarized based on the Master Stock sheet.
+              Note: Transaction history is fetched from Barang_Masuk and Barang_Keluar sheets.
             </p>
           </div>
         </div>
